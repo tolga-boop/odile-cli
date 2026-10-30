@@ -1,0 +1,14 @@
+{
+  "name": "odile",
+  "version": "0.1.0",
+  "description": "Odile Labs from your terminal: put Odile Gate in front of the API your AI agent calls, look up businesses agents can reach by phone number (Odile Direct) and get a free test AI receptionist line. No sign-up, no dependencies.",
+  "type": "module",
+  "bin": { "odile": "bin/odile.mjs" },
+  "files": ["bin", "lib", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" },
+  "homepage": "https://odilelabs.com/developers",
+  "repository": { "type": "git", "url": "git+https://github.com/tolga-boop/odile-cli.git" },
+  "license": "MIT",
+  "keywords": ["mcp", "ai-agents", "agent-permissions", "api-gateway", "least-privilege", "a2a", "x402", "cli", "odile"]
+}
