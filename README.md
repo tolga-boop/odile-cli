@@ -1,9 +1,9 @@
 # odile
 
-Odile Labs from your terminal: Odile Gate and Odile Direct. No sign-up, no dependencies, Node 18+.
+Connect your agent to Odile services and test its API permissions from the terminal. Odile Gate first, Odile Direct alongside. No sign-up, no dependencies, Node 18+.
 
 ```bash
-npx -y github:tolga-boop/odile-cli sandbox
+npx -y github:tolga-boop/odile-cli#v0.1.1 sandbox
 ```
 
 ```
@@ -16,14 +16,14 @@ Odile Gate sandbox: project p…
   DELETE /customers/A/tickets/1  ->  403 refused: route_not_allowed
 ```
 
-To keep the `odile` command: `npm install -g github:tolga-boop/odile-cli`.
+To keep the `odile` command: `npm install -g github:tolga-boop/odile-cli#v0.1.1`. The `#v0.1.1` tag is the release these instructions were tested on.
 
 ## Commands
 
 | Command | What happens |
 |---|---|
 | `odile sandbox` | Creates a free Odile Gate project in front of a demo ticket API, gives one agent a key that may only read tickets, then makes one allowed and one refused call through the gateway. |
-| `odile gate <tool>` | Any Gate tool: `create`, `add_app`, `apps`, `audit`, `metrics`, `check`, `explain`, `create_run`, `sync --config-file odile.yaml`. Your saved project's id and admin key are filled in. |
+| `odile gate <tool>` | Any Gate tool: `create`, `add_app`, `apps`, `audit`, `metrics`, `check`, `explain`, `create_run`, `sync --config-file odile.yaml`. Your selected project's id and admin key are filled in; `--sandbox` uses the sandbox instead. Running `odile sandbox` never changes a project you selected. |
 | `odile lookup +15619166642` | Odile Direct: whether AI agents can reach a business by its phone number, and its agent card. Free. |
 | `odile benchmark` | The published AI receptionist benchmark. |
 | `odile tools`, `odile call <tool>` | Every tool on both servers, and a direct call to any of them. Tools for your own account (answering lines, balances) need a sign-in, so use those from an MCP client. |

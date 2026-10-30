@@ -10,15 +10,18 @@ const tools = [
   { name: 'gate_create_project', inputSchema: { type: 'object', properties: { name: { type: 'string' }, upstream: { type: 'string' }, header_value: { type: 'string' } }, required: ['name', 'upstream'] } },
   { name: 'gate_add_app', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, admin_key: { type: 'string' }, name: { type: 'string' }, routes: { type: 'array' }, per_minute: { type: 'integer' } } } },
   { name: 'find_business_agent', inputSchema: { type: 'object', properties: { number: { type: 'string' } }, required: ['number'] } },
+  { name: 'gate_audit', inputSchema: { type: 'object', properties: { project_id: { type: 'string' }, admin_key: { type: 'string' } } } },
 ]
 const seen = []
+let refusal = 'route_not_allowed'
+const freshConfig = () => { process.env.ODILE_CONFIG = join(mkdtempSync(join(tmpdir(), 'odile-cli-')), 'cli.json') }
 let base, server
 
 before(async () => {
   server = createServer(async (req, res) => {
     if (req.url.startsWith('/g/p1/')) { // the project gateway: only the demo app's GET passes
       const ok = req.method === 'GET' && req.headers.authorization === 'Bearer app_secret_1'
-      res.writeHead(ok ? 200 : 403, ok ? {} : { 'x-gate-refused': 'route_not_allowed' })
+      res.writeHead(ok ? 200 : 403, ok ? {} : { 'x-gate-refused': refusal })
       return res.end(ok ? '{"id":1,"customer":"A"}' : '{"error":"no allowed route"}')
     }
     let body = ''
@@ -29,6 +32,7 @@ before(async () => {
       gate_create_project: { content: [{ type: 'text', text: JSON.stringify({ project_id: 'p1', admin_key: 'ga_secret_1', gateway: `${base}/g/p1` }) }] },
       gate_add_app: { content: [{ type: 'text', text: JSON.stringify({ app: { id: 'app_1', key: 'app_secret_1' }, key: 'app_secret_1' }) }] },
       find_business_agent: { content: [{ type: 'text', text: JSON.stringify({ found: true, number: params.arguments.number }) }] },
+      gate_audit: { content: [{ type: 'text', text: JSON.stringify({ calls: [], project: params.arguments.project_id }) }] },
     }[params.name] || { isError: true, content: [{ type: 'text', text: 'no such tool' }] }
     const msg = JSON.stringify({ jsonrpc: '2.0', id, result: out })
     if (params?.name === 'find_business_agent') { // the Direct server answers as SSE here
@@ -87,4 +91,25 @@ test('lookup reads an SSE reply from the Direct server', async () => {
 
 test('an unknown tool fails with exit 1', async () => {
   assert.equal(await main(['call', 'gate_nope'], () => {}), 1)
+})
+
+test('sandbox keeps the project you selected; --sandbox reaches the sandbox', async () => {
+  freshConfig()
+  writeFileSync(process.env.ODILE_CONFIG, JSON.stringify({ gate: { project_id: 'mine', admin_key: 'ga_mine' } }))
+  const lines = []
+  assert.equal(await main(['sandbox'], l => lines.push(l)), 0)
+  assert.match(lines.join('\n'), /your selected project mine stays selected/)
+  assert.match(lines.join('\n'), /odile gate audit --sandbox/)
+  const cfg = JSON.parse(readFileSync(process.env.ODILE_CONFIG, 'utf8'))
+  assert.deepEqual([cfg.gate.project_id, cfg.sandbox.project_id], ['mine', 'p1'])
+  assert.equal(await main(['gate', 'audit', '--sandbox'], () => {}), 0)
+  assert.deepEqual(seen.at(-1).params.arguments, { project_id: 'p1', admin_key: 'ga_secret_1' })
+  assert.equal(await main(['gate', 'audit'], () => {}), 0)
+  assert.deepEqual(seen.at(-1).params.arguments, { project_id: 'mine', admin_key: 'ga_mine' })
+})
+
+test('sandbox fails unless the delete is refused as route_not_allowed', async () => {
+  freshConfig()
+  refusal = 'rate_limited'
+  try { assert.equal(await main(['sandbox'], () => {}), 1) } finally { refusal = 'route_not_allowed' }
 })
