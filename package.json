@@ -1,6 +1,6 @@
 {
-  "name": "odile",
-  "version": "0.1.1",
+  "name": "@odilelabs/odile",
+  "version": "0.1.2",
   "description": "Odile CLI: connect your agent to Odile services and test its API permissions from the terminal. A free Odile Gate sandbox in one command (one allowed and one refused call), Gate tools against your own project, and Odile Direct business lookups. No sign-up, no dependencies.",
   "type": "module",
   "bin": { "odile": "bin/odile.mjs" },
@@ -8,7 +8,7 @@
   "engines": { "node": ">=18" },
   "scripts": { "test": "node --test" },
   "homepage": "https://odilelabs.com/developers",
-  "repository": { "type": "git", "url": "git+https://github.com/tolga-boop/odile-cli.git" },
+  "bugs": { "email": "hello@odilelabs.com" },
   "license": "MIT",
   "keywords": ["mcp", "ai-agents", "agent-permissions", "api-gateway", "least-privilege", "a2a", "x402", "cli", "odile"]
 }
