@@ -14,6 +14,7 @@ const tools = [
 ]
 const seen = []
 let refusal = 'route_not_allowed'
+let failApp = 0 // how many gate_create_app calls answer an error before one succeeds
 const freshConfig = () => { process.env.ODILE_CONFIG = join(mkdtempSync(join(tmpdir(), 'odile-cli-')), 'cli.json') }
 let base, server
 
@@ -28,7 +29,8 @@ before(async () => {
     for await (const c of req) body += c
     const { id, method, params } = JSON.parse(body)
     seen.push({ path: req.url, method, params })
-    const out = method === 'tools/list' ? { tools } : {
+    const appFails = method === 'tools/call' && /^gate_(add|create)_app$/.test(params?.name) && failApp > 0 && failApp--
+    const out = appFails ? { isError: true, content: [{ type: 'text', text: '{"error":"upstream unavailable"}' }] } : method === 'tools/list' ? { tools } : {
       gate_create_project: { content: [{ type: 'text', text: JSON.stringify({ project_id: 'p1', admin_key: 'ga_secret_1', gateway: `${base}/g/p1` }) }] },
       gate_create_app: { content: [{ type: 'text', text: JSON.stringify({ app: { id: 'app_1', key: 'app_secret_1' }, key: 'app_secret_1' }) }] },
       find_business_agent: { content: [{ type: 'text', text: JSON.stringify({ found: true, number: params.arguments.number }) }] },
@@ -133,4 +135,61 @@ test('sandbox still works against a server that lists the older gate_add_app nam
     assert.equal(seen.filter(s => s.method === 'tools/call' && s.params.name === 'gate_add_app').length >= 1, true)
     assert.match(lines.join('\n'), /DELETE \/customers\/A\/tickets\/1 {2}-> {2}403/)
   } finally { create.name = 'gate_create_app' }
+})
+
+// Safe resumability: the sandbox creates a project, then its app. When the app step fails, the project and its admin key are
+// already saved. The next run resumes that one project instead of creating another (creation is limited to 3 a minute per IP).
+const calls = (name, from) => seen.slice(from).filter(s => s.method === 'tools/call' && (name instanceof RegExp ? name.test(s.params.name) : s.params.name === name))
+const readCfg = () => JSON.parse(readFileSync(process.env.ODILE_CONFIG, 'utf8'))
+
+test('resume: a failed app step is finished on the next run, in the same project, with no second project', async () => {
+  freshConfig(); failApp = 1
+  const from = seen.length, first = [], second = []
+  try {
+    assert.equal(await main(['sandbox'], l => first.push(l)), 1)
+    assert.equal(readCfg().sandbox.project_id, 'p1')
+    assert.equal(readCfg().sandbox.pending, 1)
+    assert.equal(await main(['sandbox'], l => second.push(l)), 0)
+  } finally { failApp = 0 }
+  assert.equal(calls('gate_create_project', from).length, 1, 'the second run created no new project')
+  const apps = calls(/^gate_(add|create)_app$/, from)
+  assert.equal(apps.length, 2)
+  assert.deepEqual(apps[1].params.arguments, { name: 'demo agent', routes: ['GET /customers/:cid/tickets/:id'], project_id: 'p1', admin_key: 'ga_secret_1' }, 'only the project\'s own saved key, nothing wider')
+  assert.match(second.join('\n'), /Resuming the sandbox project p1/)
+  assert.match(second.join('\n'), /DELETE \/customers\/A\/tickets\/1 {2}-> {2}403 refused: route_not_allowed/)
+  assert.doesNotMatch(second.join('\n') + first.join('\n'), /secret_1/)
+  const cfg = readCfg()
+  assert.equal(cfg.sandbox.pending, undefined, 'the marker is cleared once the app exists')
+  assert.equal(cfg.gate.project_id, 'p1')
+  assert.equal(statSync(process.env.ODILE_CONFIG).mode & 0o777, 0o600)
+})
+
+test('resume: a sandbox slot without the marker (older CLI, or any other project) is never reused', async () => {
+  freshConfig()
+  writeFileSync(process.env.ODILE_CONFIG, JSON.stringify({ sandbox: { project_id: 'older', admin_key: 'ga_older', gateway: `${base}/g/p1` } }))
+  const from = seen.length
+  assert.equal(await main(['sandbox'], () => {}), 0)
+  assert.equal(calls('gate_create_project', from).length, 1)
+  assert.ok(!calls(/^gate_(add|create)_app$/, from).some(c => c.params.arguments.project_id === 'older'))
+})
+
+test('resume: it is tried once; after a second failure the next run starts a fresh project', async () => {
+  freshConfig(); failApp = 2
+  const from = seen.length
+  try {
+    assert.equal(await main(['sandbox'], () => {}), 1)
+    assert.equal(await main(['sandbox'], () => {}), 1)
+    assert.equal(readCfg().sandbox.pending, 2)
+    failApp = 0
+    assert.equal(await main(['sandbox'], () => {}), 0)
+  } finally { failApp = 0 }
+  assert.equal(calls('gate_create_project', from).length, 2, 'one project, one resume, then a fresh project')
+})
+
+test('resume: a finished sandbox is not reused; each plain run still makes its own project', async () => {
+  freshConfig()
+  const from = seen.length
+  assert.equal(await main(['sandbox'], () => {}), 0)
+  assert.equal(await main(['sandbox'], () => {}), 0)
+  assert.equal(calls('gate_create_project', from).length, 2)
 })
