@@ -1,6 +1,6 @@
 {
   "name": "@odilelabs/odile",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Odile CLI: connect your agent to Odile services and test its API permissions from the terminal. A free Odile Gate sandbox in one command (one allowed and one refused call), Gate tools against your own project, and Odile Direct business lookups. No sign-up, no dependencies.",
   "type": "module",
   "bin": { "odile": "bin/odile.mjs" },

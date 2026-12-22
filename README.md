@@ -6,7 +6,7 @@
 Connect your agent to Odile services and test its API permissions from the terminal. Odile Gate first, Odile Direct alongside. No sign-up, no dependencies, Node 18+.
 
 ```bash
-npx -y @odilelabs/odile@0.1.3 sandbox
+npx -y @odilelabs/odile@0.1.5 sandbox
 ```
 
 ```
@@ -19,7 +19,7 @@ Odile Gate sandbox: project p…
   DELETE /customers/A/tickets/1  ->  403 refused: route_not_allowed
 ```
 
-To keep the `odile` command: `npm install -g @odilelabs/odile@0.1.3`. The pinned version is the release these instructions were tested on.
+To keep the `odile` command: `npm install -g @odilelabs/odile@0.1.5`. The pinned version is the release these instructions were tested on.
 
 ## Commands
 
